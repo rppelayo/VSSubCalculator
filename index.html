@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Visual Studio + DevOps Cost Calculator</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#06b6d4;--muted:#94a3b8;--glass:rgba(255,255,255,0.03)}
+    body{font-family:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial; background:linear-gradient(180deg,#071028 0%, #02111b 100%); color:#e6eef6; margin:0; padding:28px}
+    .container{max-width:980px;margin:0 auto}
+    header{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+    h1{font-size:20px;margin:0}
+    p.lead{margin:0;color:var(--muted);font-size:13px}
+    .grid{display:grid;grid-template-columns:1fr 380px;gap:18px}
+    .card{background:var(--card);border-radius:12px;padding:16px;box-shadow:0 6px 18px rgba(2,6,23,0.6)}
+    label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+    .row{display:flex;gap:12px;align-items:center}
+    input[type=number], input[type=text], select{width:100%;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:var(--glass);color:inherit;font-size:14px}
+    .field{margin-bottom:12px}
+    .small{font-size:12px;color:var(--muted)}
+    .result{background:linear-gradient(90deg,rgba(6,182,212,0.08),rgba(99,102,241,0.03));padding:12px;border-radius:10px}
+    .big{font-size:20px;font-weight:700}
+    .split{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .btn{display:inline-block;padding:8px 12px;border-radius:10px;background:var(--accent);color:#042028;text-decoration:none;font-weight:600;border:none;cursor:pointer}
+    footer{margin-top:14px;color:var(--muted);font-size:12px}
+    .muted-note{font-size:12px;color:var(--muted);margin-top:6px}
+    .preset{display:flex;gap:8px;flex-wrap:wrap}
+    .chip{padding:6px 10px;border-radius:999px;background:rgba(255,255,255,0.03);font-size:13px;cursor:pointer;border:1px solid rgba(255,255,255,0.02)}
+    .chip:hover{border-color:rgba(255,255,255,0.06)}
+    pre{white-space:pre-wrap;word-break:break-word}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div style="width:52px;height:52px;border-radius:10px;background:linear-gradient(135deg,#0ea5a4,#7c3aed);display:flex;align-items:center;justify-content:center;font-weight:700">VS</div>
+      <div>
+        <h1>Visual Studio + Azure DevOps Cost Calculator</h1>
+        <p class="lead">Quick estimator for subscription + DevOps build agents + storage. Change the defaults to match your region or EA pricing.</p>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h3 style="margin-top:0">Inputs</h3>
+
+        <div class="field">
+          <label>Currency</label>
+          <div class="row">
+            <select id="currency">
+              <option value="USD">USD</option>
+              <option value="PHP">PHP</option>
+              <option value="EUR">EUR</option>
+            </select>
+            <input id="fx" type="number" value="1" step="0.0001" title="Conversion to base (USD)" />
+          </div>
+          <div class="small">Set FX to convert entered prices to the chosen currency. Default uses USD base (fx=1).</div>
+        </div>
+
+        <fieldset style="border:0;padding:0;margin:0">
+          <legend style="font-weight:700;margin-bottom:8px">Visual Studio subscriptions</legend>
+
+          <div class="field">
+            <label>Number of developers / licenses</label>
+            <input id="num_devs" type="number" value="5" min="0" />
+          </div>
+
+          <div class="field">
+            <label>Plan</label>
+            <div class="row">
+              <select id="vs_plan" style="width:48%">
+                <option value="professional">Professional (default)</option>
+                <option value="enterprise">Enterprise</option>
+                <option value="custom">Custom</option>
+              </select>
+              <input id="vs_price_per_user_year" type="number" value="540" step="1" min="0" />
+            </div>
+            <div class="small">Price per user per year. Default: <strong>USD 540/year</strong> for Professional (editable).</div>
+          </div>
+        </fieldset>
+
+        <hr style="border:none;height:1px;background:rgba(255,255,255,0.03);margin:14px 0" />
+
+        <fieldset style="border:0;padding:0;margin:0">
+          <legend style="font-weight:700;margin-bottom:8px">Azure DevOps / CI</legend>
+
+          <div class="field">
+            <label>Number of DevOps users</label>
+            <input id="devops_users" type="number" value="5" min="0" />
+            <div class="small">Users with access to Azure DevOps. Some Visual Studio subscriptions include DevOps benefits.</div>
+          </div>
+
+          <div class="field">
+            <label>DevOps price per user / month</label>
+            <input id="devops_price_user_month" type="number" value="6" step="0.01" min="0" />
+            <div class="small">For example: Azure DevOps Basic ~ $6/user/month (editable).</div>
+          </div>
+
+          <div class="field split">
+            <div>
+              <label># Parallel build agents</label>
+              <input id="parallel_agents" type="number" value="1" min="0" />
+            </div>
+            <div>
+              <label>Hours/month per agent</label>
+              <input id="hours_per_agent" type="number" value="160" min="0" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Agent cost per hour (if using hosted VMs)</label>
+            <input id="agent_cost_hour" type="number" value="0.5" step="0.01" min="0" />
+            <div class="small">If you run agents on Azure VMs, set VM hourly cost here. If self-hosted, set to 0 (or add separate infra costs).</div>
+          </div>
+
+          <div class="field split">
+            <div>
+              <label>Artifact storage (GB)</label>
+              <input id="artifact_gb" type="number" value="50" min="0" />
+            </div>
+            <div>
+              <label>Storage cost per GB / month</label>
+              <input id="storage_cost_gb" type="number" value="0.02" step="0.001" min="0" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Other annual costs (licenses, support)</label>
+            <input id="other_annual" type="number" value="0" step="1" min="0" />
+          </div>
+
+        </fieldset>
+
+        <div style="margin-top:10px;display:flex;gap:10px;align-items:center">
+          <button class="btn" id="calc">Calculate</button>
+          <button class="btn" id="reset" style="background:transparent;color:var(--accent);border:1px solid rgba(255,255,255,0.04)">Reset</button>
+          <div style="margin-left:auto" class="small muted-note">Tip: edit any price fields to reflect your local / enterprise pricing.</div>
+        </div>
+
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0">Estimate</h3>
+
+        <div class="result">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <div class="small">Visual Studio subtotal (annual)</div>
+              <div id="vs_sub" class="big">—</div>
+            </div>
+            <div>
+              <div class="small">DevOps subtotal (annual)</div>
+              <div id="devops_sub" class="big">—</div>
+            </div>
+          </div>
+
+          <hr style="border:none;height:1px;background:rgba(255,255,255,0.02);margin:10px 0" />
+
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <div class="small">Other annual costs</div>
+              <div id="other_sub" class="big">—</div>
+            </div>
+            <div>
+              <div class="small">Estimated annual total</div>
+              <div id="grand_total" class="big">—</div>
+            </div>
+          </div>
+
+          <div style="margin-top:10px" class="small">Monthly equivalent: <span id="monthly_total">—</span></div>
+        </div>
+
+        <div style="margin-top:12px">
+          <h4 style="margin:0 0 8px 0">Breakdown</h4>
+          <pre id="breakdown" style="background:rgba(255,255,255,0.02);padding:8px;border-radius:8px;max-height:220px;overflow:auto">—</pre>
+        </div>
+
+        <div style="margin-top:10px;display:flex;gap:8px;align-items:center">
+          <button class="btn" id="copy">Copy summary</button>
+          <button class="btn" id="download" style="background:transparent;color:var(--accent);border:1px solid rgba(255,255,255,0.04)">Download CSV</button>
+        </div>
+
+        <footer>Adjust prices or currency FX for region-specific results.</footer>
+      </div>
+
+    </div>
+  </div>
+
+<script>
+function $(id){return document.getElementById(id)}
+function fmt(v, cur){return (cur||$('currency').value)+' '+Number(v).toLocaleString(undefined,{maximumFractionDigits:2})}
+
+function calculate(){
+  const fx = parseFloat($('fx').value) || 1;
+  const cur = $('currency').value;
+
+  const num_devs = Number($('num_devs').value)||0;
+  const vs_price_user_year = Number($('vs_price_per_user_year').value)||0;
+
+  const devops_users = Number($('devops_users').value)||0;
+  const devops_price_user_month = Number($('devops_price_user_month').value)||0;
+
+  const parallel_agents = Number($('parallel_agents').value)||0;
+  const hours_per_agent = Number($('hours_per_agent').value)||0;
+  const agent_cost_hour = Number($('agent_cost_hour').value)||0;
+
+  const artifact_gb = Number($('artifact_gb').value)||0;
+  const storage_cost_gb = Number($('storage_cost_gb').value)||0;
+
+  const other_annual = Number($('other_annual').value)||0;
+
+  // Convert prices to base (we assume entered prices are in chosen currency; fx maps chosen->base USD if needed)
+  // For simplicity, we'll treat fx as multiplier to convert input numbers into the chosen currency for display.
+  // So we won't convert internally; rather we show results in chosen currency.
+
+  const vs_annual = num_devs * vs_price_user_year;
+  const devops_user_annual = devops_users * devops_price_user_month * 12;
+  const agents_annual = parallel_agents * hours_per_agent * agent_cost_hour;
+  const storage_annual = artifact_gb * storage_cost_gb * 12;
+  const devops_annual = devops_user_annual + agents_annual + storage_annual;
+  const grand = vs_annual + devops_annual + other_annual;
+
+  $('vs_sub').textContent = fmt(vs_annual, cur);
+  $('devops_sub').textContent = fmt(devops_annual, cur);
+  $('other_sub').textContent = fmt(other_annual, cur);
+  $('grand_total').textContent = fmt(grand, cur);
+  $('monthly_total').textContent = fmt(grand/12, cur);
+
+  const breakdown = [];
+  breakdown.push('Visual Studio:');
+  breakdown.push('  # developers: '+num_devs);
+  breakdown.push('  price / user / year: '+fmt(vs_price_user_year, cur));
+  breakdown.push('  subtotal (annual): '+fmt(vs_annual, cur));
+  breakdown.push('');
+  breakdown.push('Azure DevOps:');
+  breakdown.push('  devops users: '+devops_users);
+  breakdown.push('  price / user / month: '+fmt(devops_price_user_month, cur));
+  breakdown.push('  devops users subtotal (annual): '+fmt(devops_user_annual, cur));
+  breakdown.push('');
+  breakdown.push('CI Agents:');
+  breakdown.push('  parallel agents: '+parallel_agents);
+  breakdown.push('  hours / agent / month: '+hours_per_agent);
+  breakdown.push('  agent cost / hour: '+fmt(agent_cost_hour, cur));
+  breakdown.push('  agents subtotal (annual): '+fmt(agents_annual, cur));
+  breakdown.push('');
+  breakdown.push('Storage:');
+  breakdown.push('  artifacts (GB): '+artifact_gb);
+  breakdown.push('  cost / GB / month: '+fmt(storage_cost_gb, cur));
+  breakdown.push('  storage subtotal (annual): '+fmt(storage_annual, cur));
+  breakdown.push('');
+  breakdown.push('Other annual costs: '+fmt(other_annual, cur));
+  breakdown.push('');
+  breakdown.push('GRAND TOTAL (annual): '+fmt(grand, cur));
+  breakdown.push('Monthly equivalent: '+fmt(grand/12, cur));
+
+  $('breakdown').textContent = breakdown.join('\n');
+}
+
+function resetDefaults(){
+  $('currency').value='USD';
+  $('fx').value='1';
+  $('num_devs').value='5';
+  $('vs_plan').value='professional';
+  $('vs_price_per_user_year').value='540';
+  $('devops_users').value='5';
+  $('devops_price_user_month').value='6';
+  $('parallel_agents').value='1';
+  $('hours_per_agent').value='160';
+  $('agent_cost_hour').value='0.5';
+  $('artifact_gb').value='50';
+  $('storage_cost_gb').value='0.02';
+  $('other_annual').value='0';
+  calculate();
+}
+
+window.addEventListener('DOMContentLoaded',()=>{
+  // wire events
+  ['num_devs','vs_price_per_user_year','devops_users','devops_price_user_month','parallel_agents','hours_per_agent','agent_cost_hour','artifact_gb','storage_cost_gb','other_annual','currency','fx'].forEach(id=>{
+    $(id).addEventListener('input',calculate);
+  });
+  $('vs_plan').addEventListener('change',e=>{
+    if(e.target.value==='professional') $('vs_price_per_user_year').value='540';
+    else if(e.target.value==='enterprise') $('vs_price_per_user_year').value='3300';
+    else $('vs_price_per_user_year').value='0';
+    calculate();
+  });
+
+  $('calc').addEventListener('click',calculate);
+  $('reset').addEventListener('click',resetDefaults);
+
+  $('copy').addEventListener('click',()=>{
+    navigator.clipboard.writeText($('breakdown').textContent).then(()=>alert('Summary copied to clipboard'));
+  });
+
+  $('download').addEventListener('click',()=>{
+    const headers=['item','value'];
+    const rows=[
+      ['currency', $('currency').value],
+      ['num_devs', $('num_devs').value],
+      ['vs_price_per_user_year', $('vs_price_per_user_year').value],
+      ['devops_users', $('devops_users').value],
+      ['devops_price_user_month', $('devops_price_user_month').value],
+      ['parallel_agents', $('parallel_agents').value],
+      ['hours_per_agent', $('hours_per_agent').value],
+      ['agent_cost_hour', $('agent_cost_hour').value],
+      ['artifact_gb', $('artifact_gb').value],
+      ['storage_cost_gb', $('storage_cost_gb').value],
+      ['other_annual', $('other_annual').value]
+    ];
+    let csv = headers.join(',') + '\n' + rows.map(r=>r.join(',')).join('\n');
+    const blob = new Blob([csv],{type:'text/csv'});
+    const url = URL.createObjectURL(blob);
+    const a=document.createElement('a'); a.href=url; a.download='vs_devops_estimate.csv'; a.click(); URL.revokeObjectURL(url);
+  });
+
+  resetDefaults();
+});
+</script>
+</body>
+</html>
